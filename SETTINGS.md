@@ -46,6 +46,7 @@ Edit `settings.json` with any text editor while Bloom is running. Changes are ap
 | `bloom-dock-separator-enabled`     | `"true"` / `"false"`             | `"true"`      | Show a divider between pinned and unpinned dock apps when unpinned apps are present. Unpinned apps remain on the right when disabled.                                            |
 | `bloom-start-icon`                 | icon key / `custom:<data URI>`   | `"default"`   | Start button icon: `default`, `bloom-colorful`, `bloom-golden`, `bloom-biscuit`, `windows`, or `custom:` followed by an uploaded image's data URI.                               |
 | `bloom-dock-task-view`             | `"true"` / `"false"`             | `"false"`     | Show a Task View button beside Start that opens Task View, like the taskbar's. Right-click it to hide it again.                                                                  |
+| `bloom-dock-show-desktop`          | `"true"` / `"false"`             | `"false"`     | Show a Show desktop button beside Start that minimizes every window to reveal the desktop; a second click restores them. Right-click it to hide it again.                          |
 | `bloom-dock-adaptive`              | `"true"` / `"false"`             | `"false"`     | Fixed dock only. Stretch the dock to full width like a traditional taskbar while a window is maximized, and contract back when it's restored.                                    |
 | `bloom-dock-win-number-enabled`    | `"true"` / `"false"`             | `"true"`      | When the taskbar is replaced, Win+1 through Win+9 activate the matching pinned dock app (focus/minimize if running, launch otherwise) instead of the native taskbar slots.       |
 | `bloom-dock-extras-position`       | `"off"` / `"left"` / `"right"`   | `"off"`       | Show a dock extras section with drives, folders and the Recycle Bin beside the app icons, on the left or right side of the dock.                                                 |
@@ -83,11 +84,16 @@ Edit `settings.json` with any text editor while Bloom is running. Changes are ap
 | `bloom-notch-command-center-enabled` | `"true"` / `"false"` | `"true"` | Show the Command Center panel in the notch. |
 | `bloom-notch-devices-enabled` | `"true"` / `"false"` | `"false"` | Show the Connected devices panel in the notch. Settings keeps at least one of the panels (calendar, Command Center, System, Connected devices) on; if all are off, the notch shows Command Center. |
 | `bloom-notch-system-enabled` | `"true"` / `"false"` | `"false"` | Show the System panel (live CPU, memory, storage, network, and GPU). CPU, memory, storage and network status widgets open it. |
+| `bloom-notch-markets-enabled` | `"true"` / `"false"` | `"false"` | Show the Markets panel in the notch: XAUUSD, NAS100 and BTC with intraday lines, London/New York session countdowns and upcoming high-impact news. |
+| `bloom-notch-servers-enabled` | `"true"` / `"false"` | `"false"` | Show the Local servers panel in the notch: listening TCP ports below 49152 with their process (Windows components hidden), to open in the browser or stop. |
+| `bloom-notch-vpn-enabled` | `"true"` / `"false"` | `"false"` | Show the VPN panel in the notch: tunnel state (Proton VPN, WireGuard, OpenVPN...), public IP, exit location and provider. |
+| `bloom-notch-water-enabled` | `"true"` / `"false"` | `"false"` | Show the Water panel in the notch: today's water against the daily goal, a one-tap glass button and the last 7 days. |
+| `bloom-notch-todos-enabled` | `"true"` / `"false"` | `"false"` | Show the daily To-do panel in the notch. Unfinished tasks carry over to the next day; finished ones are cleared. |
 | `bloom-music-mode-enabled`  | `"true"` / `"false"`              | `"true"` | Enable interactive music media widget.                                                                   |
 | `bloom-music-compact-notch` | `"true"` / `"false"`              | `"true"` | Show compact music display (visualizer + artwork) in collapsed notch.                                    |
 | `bloom-notch-remember-panel` | `"true"` / `"false"` | `"true"` | Click opens the last-used panel when on; when off, click opens `bloom-notch-default-panel`. |
-| `bloom-notch-default-panel` | `"calendar"` / `"command-center"` / `"devices"` / `"system"` | `"calendar"` | Fixed panel opened on click when panel memory is off. If that panel is turned off, the first panel that's on opens instead. |
-| `bloom-notch-last-panel`    | `"calendar"` / `"command-center"` / `"devices"` / `"system"` | (unset)  | Last panel the notch was left on, saved by Bloom while panel memory is on. |
+| `bloom-notch-default-panel` | `"calendar"` / `"command-center"` / `"devices"` / `"system"` / `"markets"` / `"servers"` / `"vpn"` | `"calendar"` | Fixed panel opened on click when panel memory is off. If that panel is turned off, the first panel that's on opens instead. |
+| `bloom-notch-last-panel`    | `"calendar"` / `"command-center"` / `"devices"` / `"system"` / `"markets"` / `"servers"` / `"vpn"` / `"water"` / `"todos"` | (unset)  | Last panel the notch was left on, saved by Bloom while panel memory is on. |
 | `bloom-notch-click-to-open` | `"true"` / `"false"` | (legacy) | Old setting read only when `bloom-notch-remember-panel` is absent; `"false"` now selects fixed-panel behavior. |
 | `bloom-device-looks` | JSON object, device name → `"headphones"` / `"round-buds"` / `"stem-buds"` / `"neckband"` / `"speaker"` for Bluetooth audio; `"headphones-wired"` / `"earbuds-usbc"` / `"earbuds-jack"` / `"speaker"` / `"microphone"` for wired and USB audio | (unset) | The drawing an audio device's connection popup uses, picked under "Looks like" in the notch's Connected devices panel (or, for Bluetooth, its Bluetooth view). Devices without a pick are guessed from their name and class. |
 
@@ -133,7 +139,7 @@ Edit `settings.json` with any text editor while Bloom is running. Changes are ap
 
 | Key                    | Type        | Default                                    | Description                                                                                                 |
 | ---------------------- | ----------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| `bloom-status-widgets` | JSON string | `{"left":["weather"],"right":["battery"]}` | Widget layout in collapsed notch. Available: `"weather"`, `"battery"`, `"cpu"`, `"ram"`, `"disk"`, `"net"`. |
+| `bloom-status-widgets` | JSON string | `{"left":["weather"],"right":["battery"]}` | Widget layout in collapsed notch. Available: `"weather"`, `"battery"`, `"cpu"`, `"ram"`, `"disk"`, `"net"`, `"markets"` (XAUUSD, NAS100 and BTC, cycling), `"vpn"` (VPN state and exit country). |
 
 Example:
 
@@ -149,6 +155,16 @@ Example:
 | ------------------------------ | -------------------- | --------- | ---------------------------------------------------------------------------------------------------- |
 | `bloom-scale`                  | float string         | `"1.0"`   | UI scale factor (0.8 to 1.3). Changing this re-registers AppBars to resize the reserved screen area. |
 | `bloom-low-battery-threshold`  | integer string       | `"20"`    | Battery percentage that triggers the low-battery alert pulse (5 to 50, step 5).                      |
+| `bloom-low-disk-threshold`     | integer string       | `"10"`    | Free GB on drive C: below which the island shows a low-disk notice (0 to 50, step 5; `"0"` = off).    |
+| `bloom-market-news-alerts`     | `"true"` / `"false"` | `"false"` | Island heads-up 15 minutes before each high-impact economic event (Forex Factory calendar).          |
+| `bloom-water-glass-ml`         | integer string       | `"250"`   | Millilitres one tap of the glass button adds (50 to 1500).                                           |
+| `bloom-water-goal-ml`          | integer string       | `"2500"`  | Daily water goal in millilitres (500 to 6000).                                                       |
+| `bloom-water-reminders`        | `"true"` / `"false"` | `"true"`  | Island reminder while you are behind the even pace for the goal (needs the Water panel on).          |
+| `bloom-water-reminder-interval`| integer string       | `"60"`    | Minutes between reminders, since the last glass or reminder (15 to 720).                              |
+| `bloom-water-hours-start`      | `"HH:MM"`            | `"08:00"` | Reminders start at this time; the goal pace is spread from here.                                     |
+| `bloom-water-hours-end`        | `"HH:MM"`            | `"22:00"` | Reminders stop at this time (a window may cross midnight).                                           |
+| `bloom-water-log`              | JSON string          | `{}`      | Millilitres drunk per local day (`{"2026-12-06": 1250}`); the newest 30 days are kept. Written by the notch. |
+| `bloom-todos`                  | JSON string          | `{}`      | The daily to-do list: `{"date","items":[{"id","text","done","carried"}]}`. Written by the notch.     |
 | `bloom-auto-update`            | `"true"` / `"false"` | `"false"` | Check for and download updates automatically on startup.                                             |
 | `bloom-show-update-indicator`  | `"true"` / `"false"` | `"true"`  | Show a green dot on the notch when an update is available.                                           |
 | `bloom-announcement-dismissed` | announcement id      | `""`      | ID of the last dismissed in-app announcement (published via `website/public/announcements.json`).    |

@@ -61,7 +61,12 @@
 			"restartDesc": "Reinitialize all components",
 			"quit": "Quit Bloom",
 			"quitDesc": "Exit application completely",
-			"languageFallbackDesc": "Untranslated text uses English. Community translations may be incomplete."
+			"languageFallbackDesc": "Untranslated text uses English. Community translations may be incomplete.",
+			"lowDisk": "Low disk alert",
+			"lowDiskDesc": "Warn in the island when drive C: has less than {{gb}} GB free",
+			"lowDiskOff": "Off",
+			"marketNewsAlerts": "High-impact news alerts",
+			"marketNewsAlertsDesc": "Heads-up in the island 15 minutes before high-impact economic news"
 		},
 		"appearance": {
 			"themeMode": "Theme Mode",
@@ -141,7 +146,11 @@
 			"cpu": "CPU",
 			"ram": "RAM",
 			"disk": "Disk",
-			"net": "Net"
+			"net": "Net",
+			"markets": "Markets",
+			"vpn": "VPN",
+			"water": "Water",
+			"todos": "To-do"
 		},
 		"overlays": {
 			"volume": "Volume HUD",
@@ -184,6 +193,18 @@
 			"resetConfirm": "Reset and Restart",
 			"exportTitle": "Export Bloom Settings",
 			"importTitle": "Import Bloom Settings"
+		},
+		"water": {
+			"glass": "Glass size",
+			"glassDesc": "How much one tap of the glass button adds",
+			"goal": "Daily goal",
+			"goalDesc": "Water to drink each day; the counter restarts at midnight",
+			"reminders": "Reminders",
+			"remindersDesc": "Remind you in the island when you are behind on your daily goal",
+			"interval": "Time between reminders",
+			"intervalDesc": "In minutes, at least {{min}}",
+			"hours": "Reminder hours",
+			"hoursDesc": "Reminders only appear between these times"
 		}
 	},
 	"dock": {
@@ -240,7 +261,17 @@
 			"updateAvailable": "Update Available",
 			"lowBattery": "Low Battery",
 			"charging": "Charging",
-			"onBattery": "On Battery"
+			"onBattery": "On Battery",
+			"lowDisk": "Low disk space · {{gb}} GB free",
+			"newsSoon": "{{currency}} {{title}} in {{minutes}} min",
+			"vpnConnected": "{{name}} connected",
+			"vpnConnectedIn": "{{name}} connected · {{country}}",
+			"vpnDisconnected": "{{name}} disconnected",
+			"vpnOn": "On",
+			"vpnOff": "Off",
+			"waterReminder": "Time for water · {{drunk}} of {{goal}}",
+			"waterToday": "Water today: {{drunk}} of {{goal}}",
+			"todosToday": "To-do today: {{done}} of {{total}} done"
 		},
 		"music": {
 			"artAlt": "Art",
@@ -369,7 +400,13 @@
 			"shelfIsFullAddedRoomOfValue2Items": "Shelf is full — added {{room}} of {{value2}} items",
 			"copiedToClipboard": "Copied to clipboard",
 			"fileNoLongerExistsRemovedFromShelf": "File no longer exists — removed from shelf",
-			"couldnTOpenTheFile": "Couldn't open the file"
+			"couldnTOpenTheFile": "Couldn't open the file",
+			"audioOutputs": "Sound outputs",
+			"trayButtonHint": "Background apps (right-click for the Windows tray)",
+			"dragAllFiles_one": "Drag {{count}} file",
+			"dragAllFiles_other": "Drag all {{count}} files",
+			"dragAllHint": "Press and drag to take every file out of the shelf at once",
+			"dragOutHint": "Drag a file out to drop it anywhere"
 		},
 		"bluetoothPanel": {
 			"type": "Type ",
@@ -547,7 +584,9 @@
 			"diskManagement": "Disk Management",
 			"computerManagement": "Computer Management",
 			"taskManager": "Task Manager",
-			"taskbarSettings": "Taskbar Settings"
+			"taskbarSettings": "Taskbar Settings",
+			"showDesktop": "Show desktop",
+			"hideShowDesktop": "Hide Show desktop button"
 		},
 		"dockExtras": {
 			"desktop": "Desktop",
@@ -588,7 +627,8 @@
 			"customFolders": "Custom Folders",
 			"addAnyFolderToTheExtrasSection": "Add any folder to the extras section",
 			"removeFolder": "Remove folder",
-			"addFolder": "Add Folder..."
+			"addFolder": "Add Folder...",
+			"showDesktopDesc": "Show a button beside Start that minimizes every window to reveal the desktop; click it again to bring them back"
 		},
 		"featurePreview": {
 			"clock": "Clock",
@@ -655,7 +695,17 @@
 			"keepItems": "Keep Items",
 			"keepShelfItemsAfterBloomCloses": "Keep shelf items after Bloom closes",
 			"chooseStatusWidgets": "Choose status widgets ",
-			"arrangeWhatAppearsBesideTheClock": "Arrange what appears beside the clock"
+			"arrangeWhatAppearsBesideTheClock": "Arrange what appears beside the clock",
+			"marketsPanel": "Markets",
+			"marketsPanelDesc": "Gold, Nasdaq 100 and Bitcoin, trading sessions and high-impact news",
+			"serversPanel": "Local servers",
+			"serversPanelDesc": "Servers and databases listening on this PC, with open and stop",
+			"vpnPanel": "VPN",
+			"vpnPanelDesc": "VPN connection, public IP and exit country",
+			"waterPanel": "Water",
+			"waterPanelDesc": "Track the water you drink each day with a one-tap glass button and reminders",
+			"todosPanel": "To-do today",
+			"todosPanelDesc": "A short daily task list; unfinished tasks carry over to the next day"
 		},
 		"previewDock": {
 			"dockIsOff": "Dock is off",
@@ -710,6 +760,84 @@
 			"powerModeValue1": "Power mode: {{value1}}",
 			"energySaverIsOn": "Energy saver is on",
 			"batteryHealthValue1OfOriginalCapacity": "Battery health: {{value1}}% of original capacity"
+		},
+		"audioOutputPanel": {
+			"title": "Sound output",
+			"backToControls": "Back to controls",
+			"inUse": "In use",
+			"clickToSwitch": "Click to switch",
+			"switching": "Switching…",
+			"noOutputs": "No sound outputs found",
+			"notFound": "This output is no longer available",
+			"failed": "Couldn't switch to this output",
+			"moreSoundSettings": "More sound settings"
+		},
+		"trayPanel": {
+			"title": "Background apps",
+			"backToControls": "Back to controls",
+			"noApps": "No apps in the tray",
+			"tileHint": "{{name}}: click to open, right-click for its menu",
+			"couldNotOpen": "Couldn't open {{name}}",
+			"openWindowsTray": "Open the Windows tray"
+		},
+		"marketsPanel": {
+			"title": "Markets",
+			"quotesUnavailable": "Quotes are unavailable right now",
+			"london": "London",
+			"newYork": "New York",
+			"closesIn": "Open · closes in {{time}}",
+			"opensIn": "Closed · opens in {{time}}",
+			"highImpactNews": "High-impact news",
+			"noNews": "No more high-impact news this week",
+			"inTime": "in {{time}}",
+			"durationMinutes": "{{minutes}} min",
+			"durationHoursMinutes": "{{hours}} h {{minutes}} min",
+			"durationDaysHours": "{{days}} d {{hours}} h"
+		},
+		"serversPanel": {
+			"title": "Local servers",
+			"noServers": "No local servers running",
+			"localOnly": "Only this PC",
+			"onNetwork": "Reachable from your network",
+			"openInBrowser": "Open in browser",
+			"stopHint": "Stop {{process}} (click twice)",
+			"confirmStop": "Stop?",
+			"stopFailed": "Couldn't stop {{process}}"
+		},
+		"vpnPanel": {
+			"title": "VPN",
+			"noVpn": "No VPN",
+			"noVpnDesc": "No VPN tunnel found on this PC",
+			"connected": "Connected",
+			"disconnected": "Disconnected",
+			"publicIp": "Public IP",
+			"location": "Location",
+			"provider": "Provider",
+			"lookupFailed": "Couldn't look up your public IP",
+			"openApp": "Open {{name}}",
+			"vpnSettings": "VPN settings"
+		},
+		"waterPanel": {
+			"title": "Water",
+			"progress": "{{drunk}} of {{goal}}",
+			"goalReached": "Daily goal reached",
+			"ofGoal": "of {{goal}}",
+			"undo": "Remove a glass ({{ml}} ml)",
+			"addGlass": "Add a glass · {{ml}} ml",
+			"lastDays": "Last 7 days",
+			"remaining": "{{amount}} to go"
+		},
+		"todosPanel": {
+			"title": "To-do today",
+			"clearDone": "Clear done",
+			"listFull": "The list is full",
+			"placeholder": "Add a task and press Enter",
+			"add": "Add task",
+			"empty": "Nothing to do today",
+			"carried": "Carried over from an earlier day",
+			"remove": "Remove task",
+			"allDone": "All done for today",
+			"carriedShort": "Carried"
 		}
 	},
 	"preview": {

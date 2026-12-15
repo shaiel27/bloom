@@ -94,6 +94,11 @@ This page is generated from the [current English catalog](../src/i18n/locales/en
 | `settings.general.quit` | Quit Bloom |
 | `settings.general.quitDesc` | Exit application completely |
 | `settings.general.languageFallbackDesc` | Untranslated text uses English. Community translations may be incomplete. |
+| `settings.general.lowDisk` | Low disk alert |
+| `settings.general.lowDiskDesc` | Warn in the island when drive C: has less than {{gb}} GB free |
+| `settings.general.lowDiskOff` | Off |
+| `settings.general.marketNewsAlerts` | High-impact news alerts |
+| `settings.general.marketNewsAlertsDesc` | Heads-up in the island 15 minutes before high-impact economic news |
 
 ## Settings → Appearance
 
@@ -186,6 +191,10 @@ This page is generated from the [current English catalog](../src/i18n/locales/en
 | `settings.widgets.ram` | RAM |
 | `settings.widgets.disk` | Disk |
 | `settings.widgets.net` | Net |
+| `settings.widgets.markets` | Markets |
+| `settings.widgets.vpn` | VPN |
+| `settings.widgets.water` | Water |
+| `settings.widgets.todos` | To-do |
 
 ## Settings → Overlays
 
@@ -237,6 +246,21 @@ This page is generated from the [current English catalog](../src/i18n/locales/en
 | `settings.dialogs.resetConfirm` | Reset and Restart |
 | `settings.dialogs.exportTitle` | Export Bloom Settings |
 | `settings.dialogs.importTitle` | Import Bloom Settings |
+
+## Settings → Water
+
+| Reference key | English text |
+| --- | --- |
+| `settings.water.glass` | Glass size |
+| `settings.water.glassDesc` | How much one tap of the glass button adds |
+| `settings.water.goal` | Daily goal |
+| `settings.water.goalDesc` | Water to drink each day; the counter restarts at midnight |
+| `settings.water.reminders` | Reminders |
+| `settings.water.remindersDesc` | Remind you in the island when you are behind on your daily goal |
+| `settings.water.interval` | Time between reminders |
+| `settings.water.intervalDesc` | In minutes, at least {{min}} |
+| `settings.water.hours` | Reminder hours |
+| `settings.water.hoursDesc` | Reminders only appear between these times |
 
 ## Dock → Tray
 
@@ -314,6 +338,16 @@ This page is generated from the [current English catalog](../src/i18n/locales/en
 | `notch.status.lowBattery` | Low Battery |
 | `notch.status.charging` | Charging |
 | `notch.status.onBattery` | On Battery |
+| `notch.status.lowDisk` | Low disk space · {{gb}} GB free |
+| `notch.status.newsSoon` | {{currency}} {{title}} in {{minutes}} min |
+| `notch.status.vpnConnected` | {{name}} connected |
+| `notch.status.vpnConnectedIn` | {{name}} connected · {{country}} |
+| `notch.status.vpnDisconnected` | {{name}} disconnected |
+| `notch.status.vpnOn` | On |
+| `notch.status.vpnOff` | Off |
+| `notch.status.waterReminder` | Time for water · {{drunk}} of {{goal}} |
+| `notch.status.waterToday` | Water today: {{drunk}} of {{goal}} |
+| `notch.status.todosToday` | To-do today: {{done}} of {{total}} done |
 
 ## Notch → Music controls
 
@@ -461,6 +495,12 @@ This page is generated from the [current English catalog](../src/i18n/locales/en
 | `ui.app.copiedToClipboard` | Copied to clipboard |
 | `ui.app.fileNoLongerExistsRemovedFromShelf` | File no longer exists — removed from shelf |
 | `ui.app.couldnTOpenTheFile` | Couldn't open the file |
+| `ui.app.audioOutputs` | Sound outputs |
+| `ui.app.trayButtonHint` | Background apps (right-click for the Windows tray) |
+| `ui.app.dragAllFiles_one` | Drag {{count}} file |
+| `ui.app.dragAllFiles_other` | Drag all {{count}} files |
+| `ui.app.dragAllHint` | Press and drag to take every file out of the shelf at once |
+| `ui.app.dragOutHint` | Drag a file out to drop it anywhere |
 
 ## Bluetooth panel
 
@@ -663,6 +703,8 @@ This page is generated from the [current English catalog](../src/i18n/locales/en
 | `ui.dock.computerManagement` | Computer Management |
 | `ui.dock.taskManager` | Task Manager |
 | `ui.dock.taskbarSettings` | Taskbar Settings |
+| `ui.dock.showDesktop` | Show desktop |
+| `ui.dock.hideShowDesktop` | Hide Show desktop button |
 
 ## Dock folders
 
@@ -716,6 +758,7 @@ This page is generated from the [current English catalog](../src/i18n/locales/en
 | `ui.dockTab.addAnyFolderToTheExtrasSection` | Add any folder to the extras section |
 | `ui.dockTab.removeFolder` | Remove folder |
 | `ui.dockTab.addFolder` | Add Folder... |
+| `ui.dockTab.showDesktopDesc` | Show a button beside Start that minimizes every window to reveal the desktop; click it again to bring them back |
 
 ## Settings previews
 
@@ -792,6 +835,16 @@ This page is generated from the [current English catalog](../src/i18n/locales/en
 | `ui.notchTab.keepShelfItemsAfterBloomCloses` | Keep shelf items after Bloom closes |
 | `ui.notchTab.chooseStatusWidgets` | Choose status widgets  |
 | `ui.notchTab.arrangeWhatAppearsBesideTheClock` | Arrange what appears beside the clock |
+| `ui.notchTab.marketsPanel` | Markets |
+| `ui.notchTab.marketsPanelDesc` | Gold, Nasdaq 100 and Bitcoin, trading sessions and high-impact news |
+| `ui.notchTab.serversPanel` | Local servers |
+| `ui.notchTab.serversPanelDesc` | Servers and databases listening on this PC, with open and stop |
+| `ui.notchTab.vpnPanel` | VPN |
+| `ui.notchTab.vpnPanelDesc` | VPN connection, public IP and exit country |
+| `ui.notchTab.waterPanel` | Water |
+| `ui.notchTab.waterPanelDesc` | Track the water you drink each day with a one-tap glass button and reminders |
+| `ui.notchTab.todosPanel` | To-do today |
+| `ui.notchTab.todosPanelDesc` | A short daily task list; unfinished tasks carry over to the next day |
 
 ## Dock preview
 
@@ -861,6 +914,105 @@ This page is generated from the [current English catalog](../src/i18n/locales/en
 | `ui.batteryTooltip.powerModeValue1` | Power mode: {{value1}} |
 | `ui.batteryTooltip.energySaverIsOn` | Energy saver is on |
 | `ui.batteryTooltip.batteryHealthValue1OfOriginalCapacity` | Battery health: {{value1}}% of original capacity |
+
+## Audio Output Panel
+
+| Reference key | English text |
+| --- | --- |
+| `ui.audioOutputPanel.title` | Sound output |
+| `ui.audioOutputPanel.backToControls` | Back to controls |
+| `ui.audioOutputPanel.inUse` | In use |
+| `ui.audioOutputPanel.clickToSwitch` | Click to switch |
+| `ui.audioOutputPanel.switching` | Switching… |
+| `ui.audioOutputPanel.noOutputs` | No sound outputs found |
+| `ui.audioOutputPanel.notFound` | This output is no longer available |
+| `ui.audioOutputPanel.failed` | Couldn't switch to this output |
+| `ui.audioOutputPanel.moreSoundSettings` | More sound settings |
+
+## Tray Panel
+
+| Reference key | English text |
+| --- | --- |
+| `ui.trayPanel.title` | Background apps |
+| `ui.trayPanel.backToControls` | Back to controls |
+| `ui.trayPanel.noApps` | No apps in the tray |
+| `ui.trayPanel.tileHint` | {{name}}: click to open, right-click for its menu |
+| `ui.trayPanel.couldNotOpen` | Couldn't open {{name}} |
+| `ui.trayPanel.openWindowsTray` | Open the Windows tray |
+
+## Markets Panel
+
+| Reference key | English text |
+| --- | --- |
+| `ui.marketsPanel.title` | Markets |
+| `ui.marketsPanel.quotesUnavailable` | Quotes are unavailable right now |
+| `ui.marketsPanel.london` | London |
+| `ui.marketsPanel.newYork` | New York |
+| `ui.marketsPanel.closesIn` | Open · closes in {{time}} |
+| `ui.marketsPanel.opensIn` | Closed · opens in {{time}} |
+| `ui.marketsPanel.highImpactNews` | High-impact news |
+| `ui.marketsPanel.noNews` | No more high-impact news this week |
+| `ui.marketsPanel.inTime` | in {{time}} |
+| `ui.marketsPanel.durationMinutes` | {{minutes}} min |
+| `ui.marketsPanel.durationHoursMinutes` | {{hours}} h {{minutes}} min |
+| `ui.marketsPanel.durationDaysHours` | {{days}} d {{hours}} h |
+
+## Servers Panel
+
+| Reference key | English text |
+| --- | --- |
+| `ui.serversPanel.title` | Local servers |
+| `ui.serversPanel.noServers` | No local servers running |
+| `ui.serversPanel.localOnly` | Only this PC |
+| `ui.serversPanel.onNetwork` | Reachable from your network |
+| `ui.serversPanel.openInBrowser` | Open in browser |
+| `ui.serversPanel.stopHint` | Stop {{process}} (click twice) |
+| `ui.serversPanel.confirmStop` | Stop? |
+| `ui.serversPanel.stopFailed` | Couldn't stop {{process}} |
+
+## Vpn Panel
+
+| Reference key | English text |
+| --- | --- |
+| `ui.vpnPanel.title` | VPN |
+| `ui.vpnPanel.noVpn` | No VPN |
+| `ui.vpnPanel.noVpnDesc` | No VPN tunnel found on this PC |
+| `ui.vpnPanel.connected` | Connected |
+| `ui.vpnPanel.disconnected` | Disconnected |
+| `ui.vpnPanel.publicIp` | Public IP |
+| `ui.vpnPanel.location` | Location |
+| `ui.vpnPanel.provider` | Provider |
+| `ui.vpnPanel.lookupFailed` | Couldn't look up your public IP |
+| `ui.vpnPanel.openApp` | Open {{name}} |
+| `ui.vpnPanel.vpnSettings` | VPN settings |
+
+## Water Panel
+
+| Reference key | English text |
+| --- | --- |
+| `ui.waterPanel.title` | Water |
+| `ui.waterPanel.progress` | {{drunk}} of {{goal}} |
+| `ui.waterPanel.goalReached` | Daily goal reached |
+| `ui.waterPanel.ofGoal` | of {{goal}} |
+| `ui.waterPanel.undo` | Remove a glass ({{ml}} ml) |
+| `ui.waterPanel.addGlass` | Add a glass · {{ml}} ml |
+| `ui.waterPanel.lastDays` | Last 7 days |
+| `ui.waterPanel.remaining` | {{amount}} to go |
+
+## Todos Panel
+
+| Reference key | English text |
+| --- | --- |
+| `ui.todosPanel.title` | To-do today |
+| `ui.todosPanel.clearDone` | Clear done |
+| `ui.todosPanel.listFull` | The list is full |
+| `ui.todosPanel.placeholder` | Add a task and press Enter |
+| `ui.todosPanel.add` | Add task |
+| `ui.todosPanel.empty` | Nothing to do today |
+| `ui.todosPanel.carried` | Carried over from an earlier day |
+| `ui.todosPanel.remove` | Remove task |
+| `ui.todosPanel.allDone` | All done for today |
+| `ui.todosPanel.carriedShort` | Carried |
 
 ## Settings previews
 

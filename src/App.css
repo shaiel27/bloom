@@ -107,6 +107,16 @@ img {
 	color: white;
 }
 
+/* News titles can be long: keep the notice on one line inside the pill. */
+.power-pulse-content .island-notice-label {
+	min-width: 0;
+	max-width: 260px;
+	font-size: 12px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
 .bottom-row {
 	display: flex;
 	align-items: center;
@@ -2625,4 +2635,59 @@ img {
 .cmp-output-check {
 	font-size: 11px;
 	opacity: 0.6;
+}
+
+/* Matches the volume row's sound-output chevron, so both slider tracks line up */
+.cc-slider-trailing {
+	width: 18px;
+	flex: none;
+}
+
+/* Shelf: files can be picked up again (drag out), one at a time or all at once */
+.shelf-tile.is-file {
+	cursor: grab;
+}
+
+.shelf-tile.is-file:active {
+	cursor: grabbing;
+	transform: scale(0.97);
+}
+
+.shelf-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	height: 22px;
+	margin-bottom: 4px;
+}
+
+.shelf-dragall {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 2px 9px;
+	border: none;
+	border-radius: 8px;
+	background: rgba(10, 132, 255, 0.24);
+	color: var(--bloom-text, white);
+	font: inherit;
+	font-size: 11px;
+	font-weight: 600;
+	cursor: grab;
+	touch-action: none;
+}
+
+.shelf-dragall:hover {
+	background: rgba(10, 132, 255, 0.36);
+}
+
+.shelf-dragall:active {
+	cursor: grabbing;
+}
+
+.shelf-hint {
+	color: var(--bloom-text-muted, rgba(255, 255, 255, 0.5));
+	font-size: 10px;
+	white-space: nowrap;
 }

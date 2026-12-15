@@ -14,12 +14,29 @@ import {
 	Headphones,
 	SlidersHorizontal,
 	Activity,
+	TrendingUp,
+	Server,
+	Shield,
+	Droplet,
+	ListChecks,
+	Target,
+	Bell,
+	Clock,
 	X
 } from "lucide-react";
 import { SettingRow } from "./SettingRow";
 import { StatusWidgetConfig } from "../components/StatusWidgetConfig";
 import type { WidgetConfig } from "./types";
 import type { NotchPanelChoice } from "./useSettings";
+import { NumberField } from "./NumberField";
+import {
+	MAX_GLASS_ML,
+	MAX_GOAL_ML,
+	MAX_REMINDER_INTERVAL_MIN,
+	MIN_GLASS_ML,
+	MIN_GOAL_ML,
+	MIN_REMINDER_INTERVAL_MIN
+} from "../wellness";
 
 /** The notch's panels, in the order the notch cycles through them. */
 const PANEL_CHOICES: readonly { panel: NotchPanelChoice; labelKey: string }[] = [
@@ -28,6 +45,15 @@ const PANEL_CHOICES: readonly { panel: NotchPanelChoice; labelKey: string }[] = 
 	{ panel: "system", labelKey: "ui.notchTab.system" },
 	{ panel: "devices", labelKey: "ui.connectedDevicesPanel.connectedDevices" }
 ];
+
+/** Panels added later carry translated labels for the default-panel list. */
+const PANEL_LABEL_KEYS: Partial<Record<NotchPanelChoice, string>> = {
+	markets: "ui.notchTab.marketsPanel",
+	servers: "ui.notchTab.serversPanel",
+	vpn: "ui.notchTab.vpnPanel",
+	water: "ui.notchTab.waterPanel",
+	todos: "ui.notchTab.todosPanel"
+};
 
 interface NotchTabProps {
 	notchMode: string;
@@ -44,6 +70,28 @@ interface NotchTabProps {
 	toggleDevicesPanel: () => void;
 	systemPanelEnabled: boolean;
 	toggleSystemPanel: () => void;
+	marketsPanelEnabled: boolean;
+	toggleMarketsPanel: () => void;
+	serversPanelEnabled: boolean;
+	toggleServersPanel: () => void;
+	vpnPanelEnabled: boolean;
+	toggleVpnPanel: () => void;
+	waterPanelEnabled: boolean;
+	toggleWaterPanel: () => void;
+	todosPanelEnabled: boolean;
+	toggleTodosPanel: () => void;
+	waterGlassMl: number;
+	changeWaterGlass: (ml: number) => void;
+	waterGoalMl: number;
+	changeWaterGoal: (ml: number) => void;
+	waterReminders: boolean;
+	toggleWaterReminders: () => void;
+	waterInterval: number;
+	changeWaterInterval: (minutes: number) => void;
+	waterStart: string;
+	changeWaterStart: (time: string) => void;
+	waterEnd: string;
+	changeWaterEnd: (time: string) => void;
 	enabledPanelCount: number;
 	notchRememberPanel: boolean;
 	toggleNotchRememberPanel: () => void;
@@ -98,6 +146,28 @@ export function NotchTab({
 	toggleDevicesPanel,
 	systemPanelEnabled,
 	toggleSystemPanel,
+	marketsPanelEnabled,
+	toggleMarketsPanel,
+	serversPanelEnabled,
+	toggleServersPanel,
+	vpnPanelEnabled,
+	toggleVpnPanel,
+	waterPanelEnabled,
+	toggleWaterPanel,
+	todosPanelEnabled,
+	toggleTodosPanel,
+	waterGlassMl,
+	changeWaterGlass,
+	waterGoalMl,
+	changeWaterGoal,
+	waterReminders,
+	toggleWaterReminders,
+	waterInterval,
+	changeWaterInterval,
+	waterStart,
+	changeWaterStart,
+	waterEnd,
+	changeWaterEnd,
 	enabledPanelCount,
 	notchRememberPanel,
 	toggleNotchRememberPanel,
@@ -136,8 +206,21 @@ export function NotchTab({
 		calendar: calendarEnabled,
 		"command-center": controlsPanelEnabled,
 		system: systemPanelEnabled,
-		devices: devicesPanelEnabled
+		devices: devicesPanelEnabled,
+		markets: marketsPanelEnabled,
+		servers: serversPanelEnabled,
+		vpn: vpnPanelEnabled,
+		water: waterPanelEnabled,
+		todos: todosPanelEnabled
 	};
+	// Panels added later (markets, servers, VPN, water, to-dos) join the default-panel list.
+	const panelChoices: readonly { panel: NotchPanelChoice; labelKey: string }[] = [
+		...PANEL_CHOICES,
+		...(["markets", "servers", "vpn", "water", "todos"] as const).map((panel) => ({
+			panel,
+			labelKey: PANEL_LABEL_KEYS[panel]!
+		}))
+	];
 	const firstPanelOn = PANEL_CHOICES.find(({ panel }) => panelOn[panel])?.panel ?? "command-center";
 	// The notch needs at least one panel, so the last one on stays on.
 	const isLastPanel = (on: boolean) => on && enabledPanelCount <= 1;
@@ -293,6 +376,28 @@ export function NotchTab({
 					</label>
 				</SettingRow>
 
+				{(
+					[
+						[TrendingUp, "marketsPanel", marketsPanelEnabled, toggleMarketsPanel],
+						[Server, "serversPanel", serversPanelEnabled, toggleServersPanel],
+						[Shield, "vpnPanel", vpnPanelEnabled, toggleVpnPanel],
+						[Droplet, "waterPanel", waterPanelEnabled, toggleWaterPanel],
+						[ListChecks, "todosPanel", todosPanelEnabled, toggleTodosPanel]
+					] as const
+				).map(([icon, key, on, toggle]) => (
+					<SettingRow
+						key={key}
+						icon={icon}
+						label={t(`ui.notchTab.${key}`)}
+						desc={t(`ui.notchTab.${key}Desc`)}
+					>
+						<label className="toggle-switch" title={lastPanelTitle(on)}>
+							<input type="checkbox" checked={on} disabled={isLastPanel(on)} onChange={toggle} />
+							<span className="slider"></span>
+						</label>
+					</SettingRow>
+				))}
+
 				<SettingRow
 					previewId="remember-last-panel"
 					icon={PanelTop}
@@ -321,7 +426,7 @@ export function NotchTab({
 							value={panelOn[notchDefaultPanel] ? notchDefaultPanel : firstPanelOn}
 							onChange={(e) => changeNotchDefaultPanel(e.target.value as NotchPanelChoice)}
 						>
-							{PANEL_CHOICES.map(({ panel, labelKey }) => (
+							{panelChoices.map(({ panel, labelKey }) => (
 								<option key={panel} value={panel} disabled={!panelOn[panel]}>
 									{t(labelKey)}
 								</option>
@@ -330,6 +435,93 @@ export function NotchTab({
 					</SettingRow>
 				)}
 			</div>
+
+			{waterPanelEnabled && (
+				<>
+					<div className="setting-group-label">{t("ui.waterPanel.title")}</div>
+					<div className="setting-group">
+						<SettingRow
+							icon={Droplet}
+							label={t("settings.water.glass")}
+							desc={t("settings.water.glassDesc")}
+						>
+							<NumberField
+								value={waterGlassMl}
+								min={MIN_GLASS_ML}
+								max={MAX_GLASS_ML}
+								step={50}
+								unit="ml"
+								onCommit={changeWaterGlass}
+							/>
+						</SettingRow>
+						<SettingRow
+							icon={Target}
+							label={t("settings.water.goal")}
+							desc={t("settings.water.goalDesc")}
+						>
+							<NumberField
+								value={waterGoalMl}
+								min={MIN_GOAL_ML}
+								max={MAX_GOAL_ML}
+								step={100}
+								unit="ml"
+								onCommit={changeWaterGoal}
+							/>
+						</SettingRow>
+						<SettingRow
+							icon={Bell}
+							label={t("settings.water.reminders")}
+							desc={t("settings.water.remindersDesc")}
+							divider={waterReminders}
+						>
+							<label className="toggle-switch">
+								<input type="checkbox" checked={waterReminders} onChange={toggleWaterReminders} />
+								<span className="slider"></span>
+							</label>
+						</SettingRow>
+						{waterReminders && (
+							<>
+								<SettingRow
+									icon={Clock}
+									label={t("settings.water.interval")}
+									desc={t("settings.water.intervalDesc", { min: MIN_REMINDER_INTERVAL_MIN })}
+								>
+									<NumberField
+										value={waterInterval}
+										min={MIN_REMINDER_INTERVAL_MIN}
+										max={MAX_REMINDER_INTERVAL_MIN}
+										step={5}
+										unit="min"
+										onCommit={changeWaterInterval}
+									/>
+								</SettingRow>
+								<SettingRow
+									icon={Clock}
+									label={t("settings.water.hours")}
+									desc={t("settings.water.hoursDesc")}
+									divider={false}
+								>
+									<span className="water-hours">
+										<input
+											type="time"
+											className="settings-select"
+											value={waterStart}
+											onChange={(e) => changeWaterStart(e.target.value)}
+										/>
+										<span aria-hidden="true">–</span>
+										<input
+											type="time"
+											className="settings-select"
+											value={waterEnd}
+											onChange={(e) => changeWaterEnd(e.target.value)}
+										/>
+									</span>
+								</SettingRow>
+							</>
+						)}
+					</div>
+				</>
+			)}
 
 			<div className="setting-group-label">{t("ui.dockExtras.music")}</div>
 			<div className="setting-group">

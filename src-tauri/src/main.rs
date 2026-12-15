@@ -1,14 +1,21 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod agent_alerts;
+mod audio_output;
+mod autostart;
 mod battery;
 mod bluetooth;
 mod buds;
 mod commands;
+mod crash;
+mod dev_ports;
 mod diagnostics;
 mod dock_extras;
 mod i18n;
 mod jack;
+mod markets;
+mod native_window;
+mod network_status;
 mod onboarding;
 mod services;
 mod settings_window;
@@ -21,6 +28,7 @@ mod types;
 mod updater;
 mod usb;
 mod utils;
+mod web;
 mod wifi;
 mod window_region;
 
@@ -107,6 +115,10 @@ fn main() {
     }
 
     diagnostics::initialize();
+    crash::install();
+    if std::env::args_os().any(|arg| arg == autostart::AUTOSTART_ARG) {
+        autostart::wait_for_shell();
+    }
     setup_brightness_worker();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -114,11 +126,16 @@ fn main() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_drag::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_autostart::init(
-            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            Some(vec![]),
-        ))
         .invoke_handler(tauri::generate_handler![
+            autostart::autostart_is_enabled,
+            autostart::autostart_set,
+            markets::get_market_quotes,
+            markets::get_economic_calendar,
+            dev_ports::get_listening_ports,
+            dev_ports::stop_listening_process,
+            network_status::get_vpn_status,
+            network_status::get_public_ip,
+            network_status::get_proton_vpn_launcher,
             agent_alerts::agent_alert_status,
             agent_alerts::configure_agent_alert,
             agent_alerts::test_agent_alert,
@@ -239,7 +256,9 @@ fn main() {
             bluetooth::bluetooth_unpair,
             bluetooth::bluetooth_refresh_buds,
             usb::usb_list_devices,
-            jack::jack_list_devices
+            jack::jack_list_devices,
+            audio_output::audio_output_list,
+            audio_output::audio_output_set_default
         ])
         .setup(|app| {
             if let Err(error) = onboarding::initialize(app.handle()) {
@@ -250,6 +269,12 @@ fn main() {
             // invoke save_setting as soon as it loads, which happens before the
             // rest of this hook runs.
             crate::utils::init_settings_cache(app.handle());
+            // Move a legacy Run-key registration to the logon task and keep the
+            // task pointed at this executable. Release only, so a `tauri dev`
+            // session never repoints the installed app's autostart at the debug
+            // binary. Off the setup thread: it shells out to schtasks.
+            #[cfg(not(debug_assertions))]
+            std::thread::spawn(autostart::migrate_and_refresh);
             agent_alerts::setup(app.handle());
             // Crash-recovery: if a previous session was force-killed while the native
             // taskbar was hidden, restore it now. Runs before the frontend re-hides it
@@ -285,6 +310,9 @@ fn main() {
             if let Ok(hwnd) = dock_win.hwnd() {
                 DOCK_HWND.store(hwnd.0 as isize, Ordering::Relaxed);
             }
+            // Worker threads reach these windows through their HWNDs only.
+            native_window::register(app.handle(), "main");
+            native_window::register(app.handle(), "overlay");
 
             // Sync window rects initially and on event
             let win_clone = window.clone();
@@ -410,6 +438,7 @@ fn main() {
             bluetooth::setup_bluetooth_notifications(app.handle().clone());
             usb::setup_usb_notifications(app.handle().clone());
             jack::setup_jack_notifications(app.handle().clone());
+            audio_output::setup_audio_output_notifications(app.handle().clone());
 
             // Listen for second-instance signal to open settings
             if let Some(&h_event) = SINGLE_INSTANCE_EVENT_HANDLE.get() {

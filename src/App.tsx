@@ -37,6 +37,18 @@ import { EdgeSurface } from "./components/EdgeSurface";
 import { ShelfTypeIcon } from "./components/ShelfTypeIcon";
 import { WifiPanel } from "./components/WifiPanel";
 import { BluetoothPanel } from "./components/BluetoothPanel";
+import { AudioOutputPanel } from "./components/AudioOutputPanel";
+import { TrayAppsPanel } from "./components/TrayAppsPanel";
+import { MarketsPanel } from "./components/MarketsPanel";
+import { ServersPanel } from "./components/ServersPanel";
+import { VpnPanel } from "./components/VpnPanel";
+import { WaterPanel } from "./components/WaterPanel";
+import { TodosPanel } from "./components/TodosPanel";
+import { useMarketData } from "./hooks/useMarketData";
+import { useVpnStatus } from "./hooks/useVpnStatus";
+import { useTodos, useWater } from "./hooks/useWellness";
+import { formatLiters, reminderDue, todoProgress } from "./wellness";
+import { formatChange, formatCompactPrice, imminentEvent, type EconEvent } from "./markets";
 import { DeviceArt, DeviceArtDefs } from "./devices/DeviceArt";
 import { deviceArtFor } from "./devices/deviceArtFor";
 import { deviceLookFor } from "./devices/deviceLooks";
@@ -70,7 +82,15 @@ import {
 	Volume2,
 	SunDim,
 	SunMedium,
-	Sun
+	Sun,
+	TrendingUp,
+	TrendingDown,
+	Shield,
+	ShieldOff,
+	CalendarClock,
+	Droplet,
+	ListChecks,
+	GripHorizontal
 } from "lucide-react";
 
 /**
@@ -83,8 +103,34 @@ import {
  *   Dragging files onto the notch also opens the shelf. Wheel/swipe switches
  *   between tool panels, including when a live activity occupies the pill.
  */
-type NotchPanel = "calendar" | "command-center" | "devices" | "system";
-const NOTCH_PANELS: readonly NotchPanel[] = ["calendar", "command-center", "system", "devices"];
+type NotchPanel =
+	| "calendar"
+	| "command-center"
+	| "devices"
+	| "system"
+	| "markets"
+	| "servers"
+	| "vpn"
+	| "water"
+	| "todos";
+const NOTCH_PANELS: readonly NotchPanel[] = [
+	"calendar",
+	"command-center",
+	"system",
+	"devices",
+	"markets",
+	"servers",
+	"vpn",
+	"water",
+	"todos"
+];
+/** Panels that share the plain panel frame (everything but the older ones). */
+const isFeaturePanel = (mode: string) =>
+	mode === "markets" ||
+	mode === "servers" ||
+	mode === "vpn" ||
+	mode === "water" ||
+	mode === "todos";
 const asNotchPanel = (value: unknown): NotchPanel | null =>
 	NOTCH_PANELS.includes(value as NotchPanel) ? (value as NotchPanel) : null;
 
@@ -436,6 +482,14 @@ interface WifiStatus {
 // A shelf file's preview from the backend: a picture when one can be made,
 // else the opening text of a document or text file, and whether it's a folder
 // (for the placeholder icon).
+// Pixels the pointer must travel from a shelf tile before it becomes a drag.
+const SHELF_DRAG_THRESHOLD_PX = 5;
+// The toolbar above the tiles, shown once two or more files are on the shelf.
+const SHELF_TOOLBAR_HEIGHT = 26;
+// A transparent 1x1 PNG: the drag preview of last resort.
+const FALLBACK_DRAG_ICON =
+	"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
 interface ShelfPreview {
 	thumb: string | null;
 	text: string | null;
@@ -460,9 +514,21 @@ type BloomMode =
 	| "shelf"
 	| "wifi"
 	| "bluetooth"
+	| "audio-output"
+	| "tray"
+	| "markets"
+	| "servers"
+	| "vpn"
+	| "water"
+	| "todos"
 	| "devices"
 	| "system"
 	| "device";
+
+// Panels opened from the command center: they share its size and fall back to
+// the resting mode when the notch closes.
+const QUICK_PANEL_MODES: readonly BloomMode[] = ["wifi", "bluetooth", "audio-output", "tray"];
+const isQuickPanelMode = (mode: BloomMode) => QUICK_PANEL_MODES.includes(mode);
 
 // A device that just connected or disconnected, shown briefly in the pill.
 interface DeviceAlert {
@@ -759,6 +825,96 @@ function App() {
 		left: ["weather"],
 		right: ["battery"]
 	});
+	// The disk widget reads 0 until the first poll returns; don't alert on that.
+	const diskLoadedRef = useRef(false);
+	const usesStatusWidget = (id: string) =>
+		statusWidgets.left.includes(id) || statusWidgets.right.includes(id);
+
+	// Markets and VPN data are only polled while a widget or alert needs them.
+	const [marketNewsAlerts, setMarketNewsAlerts] = useState(
+		() => localStorage.getItem("bloom-market-news-alerts") === "true"
+	);
+	const [lowDiskThreshold, setLowDiskThreshold] = useState(() =>
+		parseInt(localStorage.getItem("bloom-low-disk-threshold") || "10")
+	);
+	const { quotes: marketQuotes, events: marketEvents } = useMarketData({
+		quotes: usesStatusWidget("markets"),
+		calendar: marketNewsAlerts
+	});
+	const { vpn: vpnStatus, publicIp } = useVpnStatus(usesStatusWidget("vpn"));
+	const water = useWater();
+	const todos = useTodos();
+	// The to-do panel grows with its list, up to a cap past which it scrolls.
+	const todoCount = todos.state.items.length;
+	const todosPanelHeight = Math.min(
+		340,
+		Math.max(
+			150,
+			134 +
+				Math.min(todoCount, 6) * 32 +
+				(todoProgress(todos.state).done === todoCount && todoCount > 0 ? 26 : 0)
+		)
+	);
+
+	// The markets widget shows one quote at a time, cycling through them.
+	const [marketTick, setMarketTick] = useState(0);
+	const marketWidgetOn = usesStatusWidget("markets");
+	useEffect(() => {
+		if (!marketWidgetOn) return;
+		const timer = setInterval(() => setMarketTick((n) => n + 1), 5_000);
+		return () => clearInterval(timer);
+	}, [marketWidgetOn]);
+
+	// One-line notices that take over the resting pill for a few seconds: low
+	// disk space and high-impact news about to be released.
+	const [islandNotice, setIslandNotice] = useState<{
+		kind: "disk" | "news" | "water";
+		text: string;
+	} | null>(null);
+	const islandNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const showIslandNotice = useCallback(
+		(kind: "disk" | "news" | "water", text: string) => {
+			setIslandNotice({ kind, text });
+			if (notchMode === "peek") triggerEventPeek(6000);
+			if (islandNoticeTimerRef.current) clearTimeout(islandNoticeTimerRef.current);
+			islandNoticeTimerRef.current = setTimeout(() => setIslandNotice(null), 6000);
+		},
+		[notchMode, triggerEventPeek]
+	);
+
+	// Low disk: once per drop below the threshold; re-armed 1 GB above it.
+	const lowDiskShownRef = useRef(false);
+	useEffect(() => {
+		if (!diskLoadedRef.current || lowDiskThreshold <= 0) return;
+		if (diskSpace < lowDiskThreshold && !lowDiskShownRef.current) {
+			lowDiskShownRef.current = true;
+			showIslandNotice("disk", t("notch.status.lowDisk", { gb: diskSpace }));
+		} else if (diskSpace >= lowDiskThreshold + 1) {
+			lowDiskShownRef.current = false;
+		}
+	}, [diskSpace, lowDiskThreshold, showIslandNotice]);
+
+	// High-impact news: one heads-up per event, 15 minutes before it.
+	const alertedEventsRef = useRef(new Set<string>());
+	useEffect(() => {
+		if (!marketNewsAlerts || !marketEvents) return;
+		const check = (events: EconEvent[]) => {
+			const now = new Date();
+			const event = imminentEvent(events, now, 15);
+			if (!event) return;
+			const key = `${event.date}-${event.title}`;
+			if (alertedEventsRef.current.has(key)) return;
+			alertedEventsRef.current.add(key);
+			const minutes = Math.max(1, Math.round((Date.parse(event.date) - now.getTime()) / 60_000));
+			showIslandNotice(
+				"news",
+				t("notch.status.newsSoon", { currency: event.country, title: event.title, minutes })
+			);
+		};
+		check(marketEvents);
+		const timer = setInterval(() => check(marketEvents), 30_000);
+		return () => clearInterval(timer);
+	}, [marketNewsAlerts, marketEvents, showIslandNotice]);
 
 	const [windowLabel, setWindowLabel] = useState<string>("");
 	useEffect(() => {
@@ -810,7 +966,6 @@ function App() {
 			if (updatePulseTimerRef.current) clearTimeout(updatePulseTimerRef.current);
 		};
 	}, [windowLabel, notchMode, triggerEventPeek]);
-
 	// Remote announcement shown as a persistent notch card until dismissed.
 	const {
 		announcement,
@@ -938,11 +1093,14 @@ function App() {
 
 	const isAnyInteraction = isHovered || isNotchHovered || isEdgeHovered;
 	const onboardingReveal = useOnboardingReveal("island");
+	// An agent that's only working doesn't hold the notch on screen in smart or
+	// peek mode; alerts that need the user (attention, done) still do, and so
+	// does an alert fading out.
+	const agentHoldsNotch = agentAlert ? agentAlert.kind !== "working" : agentAlertOnScreen;
 	const isHidden =
 		!onboardingReveal &&
 		!startupAnimating &&
-		!agentAlert &&
-		!agentAlertOnScreen &&
+		!agentHoldsNotch &&
 		!deviceAlertOnScreen &&
 		((notchMode === "smart" && isOverlapped && interactionState === "none") ||
 			(notchMode === "peek" && interactionState === "none" && !eventPeek));
@@ -1127,6 +1285,63 @@ function App() {
 	const [settingsSystemPanelEnabled, setSettingsSystemPanelEnabled] = useState(
 		() => localStorage.getItem("bloom-notch-system-enabled") === "true"
 	);
+	const [settingsMarketsPanelEnabled, setSettingsMarketsPanelEnabled] = useState(
+		() => localStorage.getItem("bloom-notch-markets-enabled") === "true"
+	);
+	const [settingsServersPanelEnabled, setSettingsServersPanelEnabled] = useState(
+		() => localStorage.getItem("bloom-notch-servers-enabled") === "true"
+	);
+	const [settingsWaterPanelEnabled, setSettingsWaterPanelEnabled] = useState(
+		() => localStorage.getItem("bloom-notch-water-enabled") === "true"
+	);
+	const [settingsTodosPanelEnabled, setSettingsTodosPanelEnabled] = useState(
+		() => localStorage.getItem("bloom-notch-todos-enabled") === "true"
+	);
+
+	// Water reminder: only while the panel is on, inside the reminder hours and
+	// behind the even pace for the goal. Logging a glass or showing a reminder
+	// restarts the interval, and starting Bloom counts as a fresh start.
+	const waterTouchRef = useRef(Date.now());
+	useEffect(() => {
+		waterTouchRef.current = Date.now();
+	}, [water.todayMl]);
+	useEffect(() => {
+		if (!settingsWaterPanelEnabled || !water.settings.remind) return;
+		const check = () => {
+			if (!isVisible || !isReady) return;
+			const due = reminderDue({
+				now: new Date(),
+				todayMl: water.todayMl,
+				goalMl: water.settings.goalMl,
+				intervalMin: water.settings.intervalMin,
+				start: water.settings.start,
+				end: water.settings.end,
+				lastTouchMs: waterTouchRef.current
+			});
+			if (!due) return;
+			waterTouchRef.current = Date.now();
+			showIslandNotice(
+				"water",
+				t("notch.status.waterReminder", {
+					drunk: formatLiters(water.todayMl, getLocale()),
+					goal: formatLiters(water.settings.goalMl, getLocale())
+				})
+			);
+		};
+		check();
+		const timer = setInterval(check, 30_000);
+		return () => clearInterval(timer);
+	}, [
+		settingsWaterPanelEnabled,
+		water.settings,
+		water.todayMl,
+		isVisible,
+		isReady,
+		showIslandNotice
+	]);
+	const [settingsVpnPanelEnabled, setSettingsVpnPanelEnabled] = useState(
+		() => localStorage.getItem("bloom-notch-vpn-enabled") === "true"
+	);
 	const connectedDevices = useConnectedDevices(
 		windowLabel === "main" && settingsDevicesPanelEnabled
 	);
@@ -1214,6 +1429,11 @@ function App() {
 				);
 				setSettingsDevicesPanelEnabled(getVal("bloom-notch-devices-enabled", "false") === "true");
 				setSettingsSystemPanelEnabled(getVal("bloom-notch-system-enabled", "false") === "true");
+				setSettingsMarketsPanelEnabled(getVal("bloom-notch-markets-enabled", "false") === "true");
+				setSettingsServersPanelEnabled(getVal("bloom-notch-servers-enabled", "false") === "true");
+				setSettingsVpnPanelEnabled(getVal("bloom-notch-vpn-enabled", "false") === "true");
+				setSettingsWaterPanelEnabled(getVal("bloom-notch-water-enabled", "false") === "true");
+				setSettingsTodosPanelEnabled(getVal("bloom-notch-todos-enabled", "false") === "true");
 				setSettingsTimerSoundEnabled(getVal("bloom-timer-sound-enabled", "true") !== "false");
 				setSettingsMusicModeEnabled(getVal("bloom-music-mode-enabled", "true") !== "false");
 				setRememberPanelEnabled(
@@ -1238,6 +1458,9 @@ function App() {
 
 				const thresholdStr = getVal("bloom-low-battery-threshold", "20");
 				if (thresholdStr) setLowBatteryThreshold(parseInt(thresholdStr as string));
+				const diskThresholdStr = getVal("bloom-low-disk-threshold", "10");
+				if (diskThresholdStr) setLowDiskThreshold(parseInt(diskThresholdStr as string));
+				setMarketNewsAlerts(getVal("bloom-market-news-alerts") === "true");
 
 				const nMode = getVal("bloom-notch-mode", "fixed");
 				if (nMode) {
@@ -1333,6 +1556,11 @@ function App() {
 			"bloom-notch-command-center-enabled": setSettingsControlsPanelEnabled,
 			"bloom-notch-devices-enabled": setSettingsDevicesPanelEnabled,
 			"bloom-notch-system-enabled": setSettingsSystemPanelEnabled,
+			"bloom-notch-markets-enabled": setSettingsMarketsPanelEnabled,
+			"bloom-notch-servers-enabled": setSettingsServersPanelEnabled,
+			"bloom-notch-vpn-enabled": setSettingsVpnPanelEnabled,
+			"bloom-notch-water-enabled": setSettingsWaterPanelEnabled,
+			"bloom-notch-todos-enabled": setSettingsTodosPanelEnabled,
 			"bloom-timer-sound-enabled": setSettingsTimerSoundEnabled,
 			"bloom-music-mode-enabled": setSettingsMusicModeEnabled,
 			"bloom-notch-remember-panel": setRememberPanelEnabled,
@@ -1350,6 +1578,8 @@ function App() {
 			"bloom-edge-shine-enabled": setEdgeShineEnabled,
 			"bloom-scale": setScale,
 			"bloom-low-battery-threshold": setLowBatteryThreshold,
+			"bloom-low-disk-threshold": setLowDiskThreshold,
+			"bloom-market-news-alerts": setMarketNewsAlerts,
 			"bloom-dock-enabled": setDockEnabled,
 			"bloom-dock-mode": setDockMode,
 			"bloom-notch-mode": setNotchMode,
@@ -1595,22 +1825,16 @@ function App() {
 		e.currentTarget.setPointerCapture(e.pointerId);
 		shelfPointerRef.current = { id: item.id, x: e.clientX, y: e.clientY, dragging: false };
 	};
-	const handleShelfPointerMove = (e: React.PointerEvent<HTMLDivElement>, item: ShelfItem) => {
-		const st = shelfPointerRef.current;
-		if (!st || st.id !== item.id || st.dragging) return;
-		if (Math.hypot(e.clientX - st.x, e.clientY - st.y) < 6) return;
-		if (!item.path) return;
-		const path = item.path;
-		const icon = shelfThumbs[path]?.thumb ?? shelfDragIcon;
-		if (!icon) return;
-		st.dragging = true;
-		// Picking an item up is a deliberate act; don't let the post-drop
+	// Hands the paths to the OS as a native drag, so they can be dropped into any
+	// other app. Shared by a single tile and by "drag all".
+	const beginShelfDragOut = (paths: string[], icon: string) => {
+		// Picking items up is a deliberate act; don't let the post-drop
 		// auto-close fire mid-drag.
 		clearShelfCollapse();
 		shelfSelfDragRef.current = true;
 		const dragStartedAt = Date.now();
-		startDrag({ item: [path], icon })
-			.catch((err) => console.error("[shelf] drag out failed:", path, err))
+		startDrag({ item: paths, icon })
+			.catch((err) => console.error("[shelf] drag out failed:", paths, err))
 			.finally(() => {
 				shelfSelfDragRef.current = false;
 				// A drop recorded during this drag means it landed back on the
@@ -1626,6 +1850,44 @@ function App() {
 				}
 			});
 	};
+	const handleShelfPointerMove = (e: React.PointerEvent<HTMLDivElement>, item: ShelfItem) => {
+		const st = shelfPointerRef.current;
+		if (!st || st.id !== item.id || st.dragging) return;
+		if (Math.hypot(e.clientX - st.x, e.clientY - st.y) < SHELF_DRAG_THRESHOLD_PX) return;
+		if (!item.path) return;
+		st.dragging = true;
+		// The picture follows the file; a plain document icon stands in until
+		// the preview has loaded, and a blank one if even that is missing, so
+		// the gesture never silently does nothing.
+		beginShelfDragOut(
+			[item.path],
+			shelfThumbs[item.path]?.thumb ?? shelfDragIcon ?? FALLBACK_DRAG_ICON
+		);
+	};
+
+	// "Drag all": the same gesture from the toolbar picks up every file at once.
+	const shelfDragAllRef = useRef<{ x: number; y: number; dragging: boolean } | null>(null);
+	const handleShelfDragAllDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+		if (e.button !== 0) return;
+		e.stopPropagation();
+		e.currentTarget.setPointerCapture(e.pointerId);
+		shelfDragAllRef.current = { x: e.clientX, y: e.clientY, dragging: false };
+	};
+	const handleShelfDragAllMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+		const st = shelfDragAllRef.current;
+		if (!st || st.dragging) return;
+		if (Math.hypot(e.clientX - st.x, e.clientY - st.y) < SHELF_DRAG_THRESHOLD_PX) return;
+		const paths = shelfItemsRef.current
+			.filter((i) => i.type === "file" && i.path)
+			.map((i) => i.path as string);
+		if (paths.length === 0) return;
+		st.dragging = true;
+		beginShelfDragOut(paths, shelfDragIcon ?? FALLBACK_DRAG_ICON);
+	};
+	const handleShelfDragAllUp = () => {
+		shelfDragAllRef.current = null;
+	};
+	const shelfFileCount = shelfItems.filter((i) => i.type === "file").length;
 	const handleShelfTileClick = (e: React.MouseEvent<HTMLDivElement>, item: ShelfItem) => {
 		e.stopPropagation();
 		const st = shelfPointerRef.current;
@@ -1727,10 +1989,14 @@ function App() {
 			prev === "calendar" ||
 			prev === "status" ||
 			prev === "shelf" ||
-			prev === "wifi" ||
-			prev === "bluetooth" ||
+			isQuickPanelMode(prev) ||
 			prev === "devices" ||
-			prev === "system"
+			prev === "system" ||
+			prev === "markets" ||
+			prev === "servers" ||
+			prev === "vpn" ||
+			prev === "water" ||
+			prev === "todos"
 				? restingModeRef.current
 				: prev
 		);
@@ -1992,6 +2258,11 @@ function App() {
 		if (panel === "calendar") return settingsCalendarEnabled;
 		if (panel === "command-center") return settingsControlsPanelEnabled;
 		if (panel === "system") return settingsSystemPanelEnabled;
+		if (panel === "markets") return settingsMarketsPanelEnabled;
+		if (panel === "servers") return settingsServersPanelEnabled;
+		if (panel === "vpn") return settingsVpnPanelEnabled;
+		if (panel === "water") return settingsWaterPanelEnabled;
+		if (panel === "todos") return settingsTodosPanelEnabled;
 		return settingsDevicesPanelEnabled;
 	}
 
@@ -2239,6 +2510,8 @@ function App() {
 	// A click opens the last-used panel when memory is enabled, otherwise the
 	// selected default. If that panel is turned off, the first one that's on.
 	const openingPanel = (): NotchPanel => {
+		// A water reminder on screen: opening goes straight to the glass button.
+		if (islandNotice?.kind === "water" && panelAvailable("water")) return "water";
 		const preferred = rememberPanelEnabled ? (lastPanel ?? defaultPanel) : defaultPanel;
 		if (panelAvailable(preferred)) return preferred;
 		return NOTCH_PANELS.find(panelAvailable) ?? "command-center";
@@ -2300,6 +2573,11 @@ function App() {
 		settingsControlsPanelEnabled,
 		settingsDevicesPanelEnabled,
 		settingsSystemPanelEnabled,
+		settingsMarketsPanelEnabled,
+		settingsServersPanelEnabled,
+		settingsVpnPanelEnabled,
+		settingsWaterPanelEnabled,
+		settingsTodosPanelEnabled,
 		bloomMode,
 		isOpen
 	]);
@@ -2667,7 +2945,10 @@ function App() {
 				.then(setRamUsage)
 				.catch((e) => console.warn("RAM:", e));
 			invoke<number>("get_disk_space")
-				.then(setDiskSpace)
+				.then((gb) => {
+					diskLoadedRef.current = true;
+					setDiskSpace(gb);
+				})
 				.catch((e) => console.warn("Disk:", e));
 			invoke<[number, number]>("get_network_speed")
 				.then(([up, down]) => {
@@ -2898,11 +3179,16 @@ function App() {
 	// counted. The width only grows during a hover, so a live label getting
 	// shorter doesn't make the notch jitter. Layout widths are unaffected by
 	// the notch scale.
+	// Open panels show the same strip above their content, so they are sized
+	// to fit it too; there the width is kept while the panel stays open, so
+	// it doesn't jump as the cursor leaves and the widgets fade.
 	useLayoutEffect(() => {
-		if (!isHovered || bloomMode !== "status") {
+		const panelOpen = isOpen && (asNotchPanel(bloomMode) !== null || isQuickPanelMode(bloomMode));
+		if (!(isHovered && bloomMode === "status") && !panelOpen) {
 			if (statusFitWidth !== 0) setStatusFitWidth(0);
 			return;
 		}
+		if (!isHovered) return;
 		// offsetWidth, not scrollWidth: an open tooltip card overflows its
 		// widget and must not widen the notch.
 		const side = Math.max(
@@ -3177,6 +3463,91 @@ function App() {
 					undefined,
 					openSystemPanel
 				);
+			case "markets": {
+				if (!marketQuotes || marketQuotes.length === 0) return null;
+				const locale = getLocale();
+				const quote = marketQuotes[marketTick % marketQuotes.length];
+				const Trend = quote.change_pct < 0 ? TrendingDown : TrendingUp;
+				return statusWidget(
+					"markets",
+					marketQuotes
+						.map(
+							(q) =>
+								`${q.label} ${formatCompactPrice(q.price, locale)} ${formatChange(q.change_pct, locale)}`
+						)
+						.join("  ·  "),
+					<>
+						<Trend
+							size={12}
+							strokeWidth={2.2}
+							style={{ color: quote.change_pct < 0 ? "#FF453A" : "#32D74B" }}
+						/>
+						<span className="label">
+							{quote.label} {formatCompactPrice(quote.price, locale)}
+						</span>
+					</>
+				);
+			}
+			case "water": {
+				if (!settingsWaterPanelEnabled) return null;
+				return statusWidget(
+					"water",
+					t("notch.status.waterToday", {
+						drunk: formatLiters(water.todayMl, getLocale()),
+						goal: formatLiters(water.settings.goalMl, getLocale())
+					}),
+					<>
+						<Droplet
+							size={12}
+							strokeWidth={2.2}
+							style={{ color: water.todayMl >= water.settings.goalMl ? "#32D74B" : "#0A84FF" }}
+						/>
+						<span className="label">{formatLiters(water.todayMl, getLocale())}</span>
+					</>
+				);
+			}
+			case "todos": {
+				if (!settingsTodosPanelEnabled) return null;
+				const { done, total } = todoProgress(todos.state);
+				if (total === 0) return null;
+				return statusWidget(
+					"todos",
+					t("notch.status.todosToday", { done, total }),
+					<>
+						<ListChecks
+							size={12}
+							strokeWidth={2.2}
+							style={{ color: done === total ? "#32D74B" : undefined }}
+						/>
+						<span className="label">{`${done}/${total}`}</span>
+					</>
+				);
+			}
+			case "vpn": {
+				if (!vpnStatus) return null;
+				const country = publicIp?.country_code;
+				return statusWidget(
+					"vpn",
+					vpnStatus.connected
+						? publicIp
+							? t("notch.status.vpnConnectedIn", {
+									name: vpnStatus.name,
+									country: publicIp.country
+								})
+							: t("notch.status.vpnConnected", { name: vpnStatus.name })
+						: t("notch.status.vpnDisconnected", { name: vpnStatus.name }),
+					<>
+						{vpnStatus.connected ? (
+							<Shield size={12} strokeWidth={2.2} style={{ color: "#32D74B" }} />
+						) : (
+							<ShieldOff size={12} strokeWidth={2} />
+						)}
+						<span className="label">
+							{vpnStatus.connected ? country || t("notch.status.vpnOn") : t("notch.status.vpnOff")}
+						</span>
+					</>
+				);
+			}
 			default:
 				return null;
 		}
@@ -3214,12 +3585,16 @@ function App() {
 		}
 		if (bloomMode === "announcement" && announcement && !announcementDismissed) return 380;
 		if (bloomMode === "device" && deviceAlert) return 330;
-		if (isCalendarMode) return 480;
+		// Panels widen past their usual size only when the status strip above
+		// them (widgets either side of the clock) needs the room.
+		if (isCalendarMode) return Math.max(480, statusFitWidth);
 		if (bloomMode === "shelf") return 380;
-		if (bloomMode === "command-center" && isOpen) return COMMAND_CENTER_WIDTH;
-		if (bloomMode === "wifi" || bloomMode === "bluetooth") return COMMAND_CENTER_WIDTH;
-		if (bloomMode === "system") return SYSTEM_PANEL_WIDTH;
-		if (bloomMode === "devices") return 350;
+		if (bloomMode === "command-center" && isOpen)
+			return Math.max(COMMAND_CENTER_WIDTH, statusFitWidth);
+		if (isQuickPanelMode(bloomMode)) return Math.max(COMMAND_CENTER_WIDTH, statusFitWidth);
+		if (bloomMode === "system") return Math.max(SYSTEM_PANEL_WIDTH, statusFitWidth);
+		if (bloomMode === "devices") return Math.max(350, statusFitWidth);
+		if (isFeaturePanel(bloomMode)) return Math.max(COMMAND_CENTER_WIDTH, statusFitWidth);
 		if (showMusicOnStatusHover) {
 			return 170 + (settingsVisualizerEnabled ? 30 : 0);
 		}
@@ -3229,6 +3604,7 @@ function App() {
 		}
 		if (isMusicMode && isOpen) return mediaLayout === "compact" ? 300 : 340;
 		if ((showPowerPulse || showLowBatteryPulse || showUpdatePulse) && !isHovered) return 200;
+		if (islandNotice && !isHovered) return 320;
 
 		let w = 140 - clock24hTrim;
 		if (isMusicMode) {
@@ -3260,14 +3636,17 @@ function App() {
 		// plus room for the scrollbar once the tiles overflow it.
 		if (bloomMode === "shelf") {
 			if (shelfItems.length === 0) return 130;
-			return shelfOverflowing ? 190 : 176;
+			return (shelfOverflowing ? 190 : 176) + (shelfFileCount >= 2 ? SHELF_TOOLBAR_HEIGHT : 0);
 		}
 		if (bloomMode === "command-center") return isOpen ? 230 : 36;
 		if (bloomMode === "system") return SYSTEM_PANEL_HEIGHT;
+		if (bloomMode === "water") return 270;
+		if (bloomMode === "todos") return todosPanelHeight;
+		if (isFeaturePanel(bloomMode)) return 300;
 		if (bloomMode === "devices") {
 			return devicesPanelHeight;
 		}
-		if (bloomMode === "wifi" || bloomMode === "bluetooth") return 300;
+		if (isQuickPanelMode(bloomMode)) return 300;
 		if (bloomMode === "status") return 36;
 		if (isMusicMode && isOpen) {
 			const hasProgressBar = (mediaInfo.duration_ms ?? 0) > 0;
@@ -3742,9 +4121,58 @@ function App() {
 												}
 											>
 												<AnimatePresence mode="wait">
-													{!agentAlert && !agentAlertOnScreen && (showPowerPulse || showLowBatteryPulse || showUpdatePulse) &&
+													{!agentAlert &&
+													!agentAlertOnScreen &&
+													(showPowerPulse ||
+														showLowBatteryPulse ||
+														showUpdatePulse ||
+														islandNotice) &&
 													!isHovered ? (
-														showUpdatePulse ? (
+														islandNotice &&
+														!showUpdatePulse &&
+														!showPowerPulse &&
+														!showLowBatteryPulse ? (
+															<motion.div
+																key={`notice-${islandNotice.kind}`}
+																initial={{ opacity: 0, scale: 0.95, filter: "blur(4px)" }}
+																animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+																exit={{ opacity: 0, scale: 1.05, filter: "blur(4px)" }}
+																className="power-pulse-content"
+															>
+																{islandNotice.kind === "disk" ? (
+																	<HardDrive
+																		size={13}
+																		strokeWidth={2.2}
+																		style={{ color: "#FF453A" }}
+																	/>
+																) : islandNotice.kind === "water" ? (
+																	<Droplet
+																		size={13}
+																		strokeWidth={2.2}
+																		style={{ color: "#0A84FF" }}
+																	/>
+																) : (
+																	<CalendarClock
+																		size={13}
+																		strokeWidth={2.2}
+																		style={{ color: "#FF9F0A" }}
+																	/>
+																)}
+																<span
+																	className="label island-notice-label"
+																	style={{
+																		color:
+																			islandNotice.kind === "disk"
+																				? "#FF453A"
+																				: islandNotice.kind === "water"
+																					? "#0A84FF"
+																					: "#FF9F0A"
+																	}}
+																>
+																	{islandNotice.text}
+																</span>
+															</motion.div>
+														) : showUpdatePulse ? (
 															<motion.div
 																key="update-pulse-view"
 																initial={{ opacity: 0, scale: 0.95, filter: "blur(4px)" }}
@@ -4040,6 +4468,66 @@ function App() {
 									)}
 								</AnimatePresence>
 
+								{/* Sound outputs, opened from the controls panel's volume row */}
+								<AnimatePresence>
+									{bloomMode === "audio-output" && (
+										<motion.div
+											key="audio-output-view"
+											initial={{ opacity: 0 }}
+											animate={{ opacity: 1 }}
+											exit={{ opacity: 0, filter: "blur(4px)", transition: { duration: 0.1 } }}
+											transition={{ type: "spring", stiffness: 400, damping: 30 }}
+										>
+											<AudioOutputPanel onBack={() => setBloomMode("command-center")} />
+										</motion.div>
+									)}
+								</AnimatePresence>
+
+								{/* Tray apps, opened from the controls panel's tray button */}
+								<AnimatePresence>
+									{bloomMode === "tray" && (
+										<motion.div
+											key="tray-view"
+											initial={{ opacity: 0 }}
+											animate={{ opacity: 1 }}
+											exit={{ opacity: 0, filter: "blur(4px)", transition: { duration: 0.1 } }}
+											transition={{ type: "spring", stiffness: 400, damping: 30 }}
+										>
+											<TrayAppsPanel onBack={() => setBloomMode("command-center")} />
+										</motion.div>
+									)}
+								</AnimatePresence>
+
+								{/* Markets, local servers, VPN, water and to-do panels */}
+								<AnimatePresence>
+									{isFeaturePanel(bloomMode) && (
+										<motion.div
+											key={`${bloomMode}-view`}
+											initial={{ opacity: 0 }}
+											animate={{ opacity: 1 }}
+											exit={{ opacity: 0, filter: "blur(4px)", transition: { duration: 0.1 } }}
+											transition={{ type: "spring", stiffness: 400, damping: 30 }}
+										>
+											{bloomMode === "markets" ? (
+												<MarketsPanel />
+											) : bloomMode === "servers" ? (
+												<ServersPanel />
+											) : bloomMode === "water" ? (
+												<WaterPanel
+													log={water.log}
+													todayMl={water.todayMl}
+													settings={water.settings}
+													onAdd={water.add}
+												/>
+											) : bloomMode === "todos" ? (
+												<TodosPanel todos={todos} />
+											) : (
+												<VpnPanel />
+											)}
+										</motion.div>
+									)}
+								</AnimatePresence>
+
 								{/* Connected devices: everything connected, with its battery, by priority */}
 								<AnimatePresence>
 									{bloomMode === "devices" && (
@@ -4252,9 +4740,13 @@ function App() {
 													className="cc-circular-btn"
 													onClick={(e) => {
 														e.stopPropagation();
+														setBloomMode("tray");
+													}}
+													onContextMenu={(e) => {
+														e.preventDefault();
 														openSystemTray(e);
 													}}
-													title={t("notch.commandCenter.systemTray")}
+													title={t("ui.app.trayButtonHint")}
 												>
 													<TrayIcon />
 												</button>
@@ -4292,8 +4784,15 @@ function App() {
 
 											{/* Classic Sliders Area */}
 											<div className="cc-classic-sliders-area">
-												{/* Volume Slider */}
-												<div className="cc-classic-slider-row">
+												{/* Volume Slider; its chevron (or a right-click) opens the sound outputs */}
+												<div
+													className="cc-classic-slider-row"
+													onContextMenu={(e) => {
+														e.preventDefault();
+														e.stopPropagation();
+														setBloomMode("audio-output");
+													}}
+												>
 													<div className="cc-classic-slider-label">
 														<button
 															type="button"
@@ -4336,6 +4835,18 @@ function App() {
 													<span className="cc-classic-percentage">
 														{Math.round(displayVolume * 100)}%
 													</span>
+													<button
+														type="button"
+														className="cc-pill-more"
+														aria-label={t("ui.app.audioOutputs")}
+														title={t("ui.app.audioOutputs")}
+														onClick={(e) => {
+															e.stopPropagation();
+															setBloomMode("audio-output");
+														}}
+													>
+														<ChevronRight />
+													</button>
 												</div>
 
 												{/* Brightness Slider */}
@@ -4380,13 +4891,17 @@ function App() {
 														/>
 													</div>
 													<span className="cc-classic-percentage">{currentBrightness}%</span>
+													{/* Keeps the track as wide as the volume row's, which has a chevron */}
+													<span className="cc-slider-trailing" aria-hidden="true" />
 												</div>
 											</div>
 										</motion.div>
 									)}
 								</AnimatePresence>
 
-								<AnimatePresence onExitComplete={() => setAgentAlertOnScreen(agentAlertRef.current !== null)}>
+								<AnimatePresence
+									onExitComplete={() => setAgentAlertOnScreen(agentAlertRef.current !== null)}
+								>
 									{agentAlert && (
 										<AgentAlert
 											key="agent-live-activity"
@@ -4396,6 +4911,7 @@ function App() {
 											onToggle={() => setAgentSessionsExpanded((expanded) => !expanded)}
 											onFocus={agentAlerts.focus}
 											onWidthChange={setAgentActivityFitWidth}
+											clock={time}
 										/>
 									)}
 								</AnimatePresence>
@@ -4646,103 +5162,123 @@ function App() {
 													<span>{t("ui.app.dropFilesOrSelectedTextHere")}</span>
 												</div>
 											) : (
-												<div
-													className={`shelf-items-grid ${shelfOverflowing ? "overflowing" : ""}`}
-													ref={shelfGridRef}
-												>
-													<AnimatePresence mode="popLayout" onExitComplete={measureShelfOverflow}>
-														{shelfItems.map((item) => {
-															const preview = item.path ? shelfThumbs[item.path] : undefined;
-															const thumb = preview?.thumb;
-															return (
-																<motion.div
-																	key={item.id}
-																	layout
-																	initial={
-																		shelfNewIdsRef.current.has(item.id)
-																			? { opacity: 0, scale: 0.82 }
-																			: false
-																	}
-																	animate={{ opacity: 1, scale: 1 }}
-																	exit={{
-																		opacity: 0,
-																		scale: 0.82,
-																		transition: { duration: 0.16, ease: "easeOut" }
-																	}}
-																	transition={{
-																		type: "spring",
-																		stiffness: 520,
-																		damping: 38,
-																		mass: 0.7
-																	}}
-																	className={`shelf-tile ${item.type === "text" || (!thumb && preview?.text) ? "is-text" : ""}`}
-																	title={
-																		item.type === "text" ? item.text?.slice(0, 1000) : item.path
-																	}
-																	onPointerDown={(e) => handleShelfPointerDown(e, item)}
-																	onPointerMove={(e) => handleShelfPointerMove(e, item)}
-																	onClick={(e) => handleShelfTileClick(e, item)}
-																>
-																	<div className="shelf-tile-preview">
-																		{item.type === "text" ? (
-																			<div className="shelf-tile-text">
-																				<Type
-																					size={11}
-																					strokeWidth={2}
-																					className="shelf-tile-text-icon"
-																				/>
-																				<span className="shelf-tile-text-body">{item.text}</span>
-																			</div>
-																		) : !thumb && preview?.text ? (
-																			// A document or text file: its opening text,
-																			// marked with its type's icon.
-																			<div className="shelf-tile-text">
-																				<ShelfTypeIcon
-																					name={item.name}
-																					folder={false}
-																					size={11}
-																					className="shelf-tile-text-icon"
-																				/>
-																				<span className="shelf-tile-text-body">{preview.text}</span>
-																			</div>
-																		) : (
-																			<>
-																				<div className="shelf-tile-placeholder">
-																					{preview && !thumb ? (
-																						<ShelfTypeIcon
-																							name={item.name}
-																							folder={preview.folder}
-																						/>
-																					) : null}
-																				</div>
-																				{thumb ? (
-																					<img src={thumb} alt="" draggable={false} />
-																				) : null}
-																			</>
-																		)}
-																	</div>
-																	<span className="shelf-tile-name">
-																		{item.type === "text"
-																			? t("ui.app.textValue1Chars", {
-																					value1: item.text?.length ?? 0
-																				})
-																			: item.name}
-																	</span>
-																	<button
-																		className="shelf-tile-remove"
-																		title={t("ui.app.removeFromShelf")}
-																		onClick={(e) => {
-																			e.stopPropagation();
-																			removeShelfItem(item.id);
+												<>
+													{shelfFileCount >= 2 && (
+														<div className="shelf-toolbar">
+															<button
+																className="shelf-dragall"
+																title={t("ui.app.dragAllHint")}
+																onPointerDown={handleShelfDragAllDown}
+																onPointerMove={handleShelfDragAllMove}
+																onPointerUp={handleShelfDragAllUp}
+																onPointerCancel={handleShelfDragAllUp}
+															>
+																<GripHorizontal size={12} strokeWidth={2.2} />
+																{tCount("ui.app.dragAllFiles", shelfFileCount)}
+															</button>
+															<span className="shelf-hint">{t("ui.app.dragOutHint")}</span>
+														</div>
+													)}
+													<div
+														className={`shelf-items-grid ${shelfOverflowing ? "overflowing" : ""}`}
+														ref={shelfGridRef}
+													>
+														<AnimatePresence mode="popLayout" onExitComplete={measureShelfOverflow}>
+															{shelfItems.map((item) => {
+																const preview = item.path ? shelfThumbs[item.path] : undefined;
+																const thumb = preview?.thumb;
+																return (
+																	<motion.div
+																		key={item.id}
+																		layout
+																		initial={
+																			shelfNewIdsRef.current.has(item.id)
+																				? { opacity: 0, scale: 0.82 }
+																				: false
+																		}
+																		animate={{ opacity: 1, scale: 1 }}
+																		exit={{
+																			opacity: 0,
+																			scale: 0.82,
+																			transition: { duration: 0.16, ease: "easeOut" }
 																		}}
+																		transition={{
+																			type: "spring",
+																			stiffness: 520,
+																			damping: 38,
+																			mass: 0.7
+																		}}
+																		className={`shelf-tile ${item.type === "text" || (!thumb && preview?.text) ? "is-text" : ""} ${item.type === "file" ? "is-file" : ""}`}
+																		title={
+																			item.type === "text" ? item.text?.slice(0, 1000) : item.path
+																		}
+																		onPointerDown={(e) => handleShelfPointerDown(e, item)}
+																		onPointerMove={(e) => handleShelfPointerMove(e, item)}
+																		onClick={(e) => handleShelfTileClick(e, item)}
 																	>
-																		<X size={11} strokeWidth={2.5} />
-																	</button>
-																</motion.div>
-															);
-														})}
-													</AnimatePresence>
-												</div>
+																		<div className="shelf-tile-preview">
+																			{item.type === "text" ? (
+																				<div className="shelf-tile-text">
+																					<Type
+																						size={11}
+																						strokeWidth={2}
+																						className="shelf-tile-text-icon"
+																					/>
+																					<span className="shelf-tile-text-body">{item.text}</span>
+																				</div>
+																			) : !thumb && preview?.text ? (
+																				// A document or text file: its opening text,
+																				// marked with its type's icon.
+																				<div className="shelf-tile-text">
+																					<ShelfTypeIcon
+																						name={item.name}
+																						folder={false}
+																						size={11}
+																						className="shelf-tile-text-icon"
+																					/>
+																					<span className="shelf-tile-text-body">
+																						{preview.text}
+																					</span>
+																				</div>
+																			) : (
+																				<>
+																					<div className="shelf-tile-placeholder">
+																						{preview && !thumb ? (
+																							<ShelfTypeIcon
+																								name={item.name}
+																								folder={preview.folder}
+																							/>
+																						) : null}
+																					</div>
+																					{thumb ? (
+																						<img src={thumb} alt="" draggable={false} />
+																					) : null}
+																				</>
+																			)}
+																		</div>
+																		<span className="shelf-tile-name">
+																			{item.type === "text"
+																				? t("ui.app.textValue1Chars", {
+																						value1: item.text?.length ?? 0
+																					})
+																				: item.name}
+																		</span>
+																		<button
+																			className="shelf-tile-remove"
+																			title={t("ui.app.removeFromShelf")}
+																			onClick={(e) => {
+																				e.stopPropagation();
+																				removeShelfItem(item.id);
+																			}}
+																		>
+																			<X size={11} strokeWidth={2.5} />
+																		</button>
+																	</motion.div>
+																);
+															})}
+														</AnimatePresence>
+													</div>
+												</>
 											)}
 										</motion.div>
 									)}

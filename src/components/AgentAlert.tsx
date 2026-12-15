@@ -61,7 +61,8 @@ export function AgentAlert({
 	expanded = false,
 	onToggle,
 	onFocus,
-	onWidthChange
+	onWidthChange,
+	clock
 }: {
 	alert: Alert & { started?: number; received?: number };
 	sessions?: AgentSessionItem[];
@@ -69,6 +70,8 @@ export function AgentAlert({
 	onToggle?: () => void;
 	onFocus?: (session: AgentSessionItem) => void;
 	onWidthChange?: (width: number) => void;
+	/** The notch's formatted time; shown in place of the elapsed time when set. */
+	clock?: string;
 }) {
 	useTranslation();
 	const isPresent = useIsPresent();
@@ -167,10 +170,17 @@ export function AgentAlert({
 						{label}
 					</span>
 				</div>
-				<Elapsed
-					started={alert.started ?? fallbackStart}
-					ended={working ? undefined : (alert.received ?? fallbackStart)}
-				/>
+				{clock !== undefined ? (
+					// Same class as the elapsed time, so the width measurement covers it.
+					<span className="agent-elapsed" aria-hidden="true">
+						{clock}
+					</span>
+				) : (
+					<Elapsed
+						started={alert.started ?? fallbackStart}
+						ended={working ? undefined : (alert.received ?? fallbackStart)}
+					/>
+				)}
 			</div>
 			{expanded && count > 0 && (
 				<div
